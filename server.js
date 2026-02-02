@@ -1,31 +1,38 @@
 import http from "node:http";
 import { getDataFromDB } from "./db.js";
 import { sendJSONResponse } from "./utils/sendJSONResponse.js";
+import {filteredResponse} from "./utils/filteredResponse.js"
+import {getDataByQueryParams} from "./utils/getDataByQueryParams.js"
+import { url } from "node:inspector";
 
 const PORT = 8000;
 
 const server = http.createServer(async (req, res) => {
   const destinations = await getDataFromDB();
 
-  if (req.url === "/api" && req.method === "GET") {
-    sendJSONResponse(res, 200, destinations);
+  const urlObj = new URL(req.url, `http://${req.headers.host}`)
+
+  const queryObj = Object.fromEntries(urlObj.searchParams)
+
+
+  if (urlObj.pathname === "/api" && req.method === "GET") {
+
+    const filteredDestinantions = getDataByQueryParams(destinations, queryObj)
+
+    sendJSONResponse(res, 200, filteredDestinantions);
+
   } else if (req.url.startsWith("/api/continent") && req.method === "GET") {
+
     const continentFromUrl = req.url.split("/").pop().toLocaleLowerCase();
-    const filteredDestinantions = destinations.filter(
-      (d) =>
-        d.continent.toLocaleLowerCase() ===
-        continentFromUrl.toLocaleLowerCase(),
-    );
-  
+    const filteredDestinantions = filteredResponse(destinations,'continent',continentFromUrl);
+
   if (filteredDestinantions.length > 0) {
     sendJSONResponse(res, 200, filteredDestinantions);
   }
+
   } else if (req.url.startsWith("/api/country") && req.method === "GET") {
     const countryFromUrl = req.url.split("/").pop().toLocaleLowerCase();
-    const filteredCountrys = destinations.filter(
-      (d) =>
-        d.country.toLocaleLowerCase() === countryFromUrl.toLocaleLowerCase(),
-    );
+    const filteredCountrys = filteredResponse(destinations, 'country', countryFromUrl);
 
     if (filteredCountrys.length > 0) {
       sendJSONResponse(res, 200, filteredCountrys);
